@@ -1,0 +1,7 @@
+.venv
+data
+tests
+firmware/*.hex
+tools
+*.log
+**/__pycache__

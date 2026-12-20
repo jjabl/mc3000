@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MC3000</title>
+<style>
+:root {
+  --page:#f6f7f9; --surface:#fff; --raised:#f0f2f5; --ink:#191919; --ink2:#666; --grid:#e7e7e7; --axis:#c2c2c2;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600;
+  --good:#0aac23; --warn:#c98a00; --crit:#dc3c3d; --accent:#257de0;
+}
+:root[data-theme=dark] {
+  --page:#0f1114; --surface:#181b20; --raised:#22262d; --ink:#e8eaed; --ink2:#9aa1ab; --grid:#2a2f37; --axis:#4a515c;
+  --s1:#4c9bf5; --s2:#f0834a; --s3:#1fc7a4; --s4:#e0a422;
+  --good:#35c15a; --warn:#f0b429; --crit:#ef5b5b; --accent:#4c9bf5;
+}
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.4 system-ui,sans-serif; background:var(--page); color:var(--ink); }
+header { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--surface); border-bottom:1px solid var(--grid); position:sticky; top:0; z-index:5; }
+header h1 { font-size:17px; margin:0; }
+nav { display:flex; gap:4px; }
+nav button, #theme { border:0; background:none; color:var(--ink2); padding:6px 10px; border-radius:6px; font:inherit; cursor:pointer; }
+nav button.on { background:var(--raised); color:var(--ink); font-weight:600; }
+#conn { margin-left:auto; font-size:13px; color:var(--ink2); }
+#theme { font-size:13px; border:1px solid var(--grid); }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--crit); margin-right:5px; }
+.dot.ok { background:var(--good); }
+main { padding:16px; max-width:1280px; margin:auto; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:14px; }
+.card { background:var(--surface); border:1px solid var(--grid); border-radius:10px; padding:14px; }
+.card + .card, .grid + .card { margin-top:14px; }
+.card h2 { font-size:15px; margin:0 0 2px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.badge { font-size:12px; font-weight:600; padding:2px 8px; border-radius:10px; border:1px solid var(--axis); color:var(--ink2); white-space:nowrap; }
+.badge.run { border-color:var(--accent); color:var(--accent); }
+.badge.done { border-color:var(--good); color:var(--good); }
+.badge.err { border-color:var(--crit); color:var(--crit); }
+.state { display:inline-block; font-weight:700; font-size:13px; padding:3px 10px; border-radius:6px; color:#fff; white-space:nowrap; }
+.state.charged { background:var(--good); } .state.storage { background:var(--accent); }
+.state.discharged { background:var(--ink2); } .state.partial { background:var(--warn); color:#191919; }
+.state.running { background:none; color:var(--accent); border:1px solid var(--accent); }
+.cell { display:inline-flex; align-items:center; gap:6px; font-weight:600; white-space:nowrap; }
+.cell i { width:14px; height:14px; border-radius:50%; border:1px solid var(--axis); flex:none; }
+.cell small { font-weight:400; color:var(--ink2); }
+.sub { color:var(--ink2); font-size:13px; min-height:36px; }
+.big { font-size:30px; font-weight:600; font-variant-numeric:tabular-nums; margin:6px 0 2px; }
+.stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px 8px; font-size:13px; margin:8px 0; font-variant-numeric:tabular-nums; }
+.stats > div > span { color:var(--ink2); display:block; font-size:11px; }
+select, input, textarea, button { font:inherit; color:inherit; }
+select, input, textarea { width:100%; padding:7px 8px; border:1px solid var(--axis); border-radius:6px; background:var(--surface); margin:3px 0; }
+label { font-size:12px; color:var(--ink2); display:block; margin-top:6px; }
+.hint { font-size:12px; color:var(--ink2); margin:0 0 4px; line-height:1.35; }
+button.b { padding:8px 14px; border-radius:6px; border:1px solid var(--axis); background:var(--surface); cursor:pointer; }
+button.b.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+button.b.danger { border-color:var(--crit); color:var(--crit); }
+button.b:disabled { opacity:.45; cursor:default; }
+.seg { display:inline-flex; border:1px solid var(--axis); border-radius:7px; overflow:hidden; }
+.seg button { border:0; background:none; padding:5px 14px; cursor:pointer; color:var(--ink2); }
+.seg button.on { background:var(--accent); color:#fff; font-weight:600; }
+.tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--grid); margin:-4px 0 10px; }
+.tabs button { border:0; background:none; padding:8px 14px; cursor:pointer; color:var(--ink2); border-bottom:3px solid transparent; margin-bottom:-1px; }
+.tabs button.on { color:var(--ink); font-weight:600; border-bottom-color:var(--accent); }
+.tabs button small { font-weight:400; color:var(--ink2); margin-left:6px; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th { text-align:left; color:var(--ink2); font-weight:500; font-size:12px; }
+th, td { padding:7px 8px; border-bottom:1px solid var(--grid); }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+tr.click { cursor:pointer; } tr.click:hover { background:var(--raised); }
+.scroll { overflow-x:auto; }
+dialog { border:1px solid var(--axis); border-radius:12px; background:var(--surface); color:var(--ink); padding:20px; max-width:min(680px,94vw); width:100%; max-height:92vh; overflow:auto; }
+dialog.wide { max-width:min(1100px,96vw); }
+a.b { color:inherit; }
+dialog::backdrop { background:rgba(0,0,0,.55); }
+dialog h3 { margin:0 0 10px; }
+.plan { border:1px solid var(--grid); border-radius:8px; padding:10px 12px; margin:8px 0; }
+.plan b { font-size:16px; }
+.kv { display:grid; grid-template-columns:auto 1fr; gap:2px 14px; font-size:13px; margin-top:6px; }
+.kv span:nth-child(odd) { color:var(--ink2); }
+.err { color:var(--crit); }
+.note { color:var(--ink2); font-size:13px; }
+.chart { position:relative; margin-top:10px; max-width:640px; }
+.chart.full { max-width:none; }
+.chart h4 { margin:0 0 2px; font-size:12px; font-weight:500; color:var(--ink2); }
+.chart svg { display:block; width:100%; }
+.tip { position:absolute; pointer-events:none; background:var(--surface); border:1px solid var(--axis); border-radius:6px; padding:6px 10px; font-size:12px; white-space:nowrap; display:none; z-index:3; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+.tip i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+.legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--ink2); margin-top:4px; }
+.legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:5px; }
+.form2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:0 14px; }
+.swatches { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0; }
+.swatches button { width:30px; height:30px; border-radius:50%; border:2px solid var(--axis); cursor:pointer; padding:0; }
+.swatches button.on { outline:3px solid var(--accent); outline-offset:2px; }
+#banner { background:var(--crit); color:#fff; padding:8px 16px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MC3000</h1>
+  <nav id="nav"></nav>
+  <div id="conn"></div>
+  <button id="theme" title="Switch between automatic, light and dark"></button>
+</header>
+<div id="banner"></div>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MODES = ['Charge', 'Refresh (charge, discharge, charge)', 'Storage (Li) / Break-in (Ni)', 'Discharge', 'Cycle'];
+const CHEMS = ['LiIon', 'LiFe', 'LiIo4.35', 'NiMH', 'NiCd', 'NiZn', 'Eneloop', 'RAM'];
+const SERIES = ['--s1', '--s2', '--s3', '--s4'];
+const PHASE = { 1: 'Charging', 2: 'Discharging', 3: 'Resting', 4: 'Finished' };
+const isLi = c => ['LiIon', 'LiFe', 'LiIo4.35'].includes(c), isNi = c => ['NiMH', 'NiCd', 'Eneloop'].includes(c);
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch('/api/' + path, { method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(await r.text() || r.statusText);
+  return r.json();
+}
+const fmtV = mv => (mv / 1000).toFixed(3) + ' V';
+const fmtDur = s => s == null ? '–' : s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ' min' : Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s';
+const fmtDate = t => new Date(t * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDay = t => new Date(t * 1000).toLocaleDateString([], { dateStyle: 'medium' });
+const dash = v => v == null ? '–' : v;
+function ago(t) {
+  const d = Math.floor((Date.now() / 1000 - t) / 86400);
+  return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : d < 70 ? Math.round(d / 7) + ' weeks ago' : Math.round(d / 30) + ' months ago';
+}
+
+let state = null, presets = [], cells = [], meta = { sizes: [], colors: [], models: {} }, tab = 'Charger';
+const choice = {};        // slot -> {preset, cell, kind} picked in the UI
+
+// ------------------------------------------------------------ theme
+function applyTheme() {
+  const pref = localStorage.getItem('theme') || 'auto';
+  const dark = pref === 'dark' || (pref === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#theme').textContent = 'Theme: ' + pref[0].toUpperCase() + pref.slice(1);
+}
+$('#theme').onclick = () => { const o = ['auto', 'light', 'dark'], p = localStorage.getItem('theme') || 'auto'; localStorage.setItem('theme', o[(o.indexOf(p) + 1) % 3]); applyTheme(); };
+matchMedia('(prefers-color-scheme: dark)').onchange = applyTheme;
+applyTheme();
+
+// ------------------------------------------------------------ cells and sizes
+const sizeLabel = id => meta.sizes.find(s => s.id === id)?.label || id || 'Other';
+const colorHex = n => meta.colors.find(c => c.name === n)?.hex || 'transparent';
+const cellText = c => c.color ? `${c.color} #${c.number}` : c.label;
+function cellChip(c, withSize = true) {
+  if (!c) return '–';
+  if (!c.color) return esc(c.label);
+  return `<span class="cell"><i style="background:${colorHex(c.color)}"></i>${esc(c.color)} #${c.number}${withSize ? ` <small>${esc(sizeLabel(c.size))}</small>` : ''}</span>`;
+}
+const STATES = { charged: 'Charged', storage: 'Storage', discharged: 'Discharged', partial: 'Not fully charged', running: 'In the charger now' };
+const stateBadge = c => c.state ? `<span class="state ${c.state}">${STATES[c.state]}</span>` : '<span class="note">never run</span>';
+const stateWhen = c => c.state && c.state !== 'running' ? ago(c.last_ended) : '';
+function testText(c) {
+  if (!c.test_mah) return '–';
+  const pct = c.nominal_mah ? ` (${Math.round(c.test_mah / c.nominal_mah * 100)} %)` : '';
+  return `<b>${c.test_mah} mAh</b>${pct}${c.test_ir ? ' · ' + c.test_ir + ' mΩ' : ''}`;
+}
+
+// ------------------------------------------------------------ charts
+// One measure per chart (never two y-scales). series: [{name, color, pts:[[t,y],...]}]
+function chart(el, title, unit, series, digits = 0) {
+  const W = 560, H = 150, L = 46, R = 8, T = 6, B = 20;
+  const all = series.flatMap(s => s.pts);
+  el.innerHTML = `<h4>${esc(title)}</h4>`;
+  if (all.length < 2) { el.append(h('<div class="note">Not enough data yet.</div>')); return; }
+  const tMax = Math.max(...all.map(p => p[0])) || 1;
+  let lo = Math.min(...all.map(p => p[1])), hi = Math.max(...all.map(p => p[1]));
+  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1; lo -= pad; hi += pad;
+  if (lo < 0 && Math.min(...all.map(p => p[1])) >= 0) lo = 0;
+  const x = t => L + t / tMax * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const hours = tMax >= 7200, tu = hours ? 3600 : 60;
+  let g = '';
+  for (let i = 0; i <= 3; i++) {
+    const v = lo + (hi - lo) * i / 3;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(digits)}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const t = tMax * i / 4;
+    g += `<text x="${x(t)}" y="${H - 5}" text-anchor="${i == 0 ? 'start' : i == 4 ? 'end' : 'middle'}">${(t / tu).toFixed(tMax / tu < 8 ? 1 : 0)}${i == 4 ? (hours ? ' h' : ' min') : ''}</text>`;
+  }
+  const lines = series.map(s => `<polyline fill="none" stroke="var(${s.color})" stroke-width="2" stroke-linejoin="round" points="${s.pts.map(p => x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(' ')}"/>`).join('');
+  const svg = h(`<svg viewBox="0 0 ${W} ${H}" font-size="11" fill="var(--ink2)">${g}<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--axis)"/>${lines}<line class="cx" y1="${T}" y2="${H - B}" stroke="var(--axis)" visibility="hidden"/><g class="dots"></g></svg>`);
+  const tip = h('<div class="tip"></div>');
+  el.append(svg, tip);
+  if (series.length > 1) el.append(h(`<div class="legend">${series.map(s => `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join('')}</div>`));
+  svg.onpointermove = e => {
+    const box = svg.getBoundingClientRect();
+    const t = Math.min(Math.max(((e.clientX - box.left) / box.width * W - L) / (W - L - R), 0), 1) * tMax;
+    let rows = '', dots = '';
+    for (const s of series) {
+      const p = s.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a);
+      if (Math.abs(p[0] - t) > tMax * 0.05) continue;
+      dots += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4" fill="var(${s.color})" stroke="var(--surface)" stroke-width="2"/>`;
+      rows += `<div><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(${s.color});margin-right:5px"></i>${series.length > 1 ? esc(s.name) + ': ' : ''}<b>${p[1].toFixed(digits)} ${unit}</b></div>`;
+    }
+    $('.cx', svg).setAttribute('x1', x(t)); $('.cx', svg).setAttribute('x2', x(t)); $('.cx', svg).setAttribute('visibility', 'visible');
+    $('.dots', svg).innerHTML = dots;
+    tip.innerHTML = `<div style="color:var(--ink2)">${fmtDur(t)}</div>` + rows;
+    tip.style.display = rows ? 'block' : 'none';
+    const px = (e.clientX - box.left);
+    tip.style.left = Math.min(px + 12, box.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '24px';
+  };
+  svg.onpointerleave = () => { tip.style.display = 'none'; $('.cx', svg).setAttribute('visibility', 'hidden'); $('.dots', svg).innerHTML = ''; };
+}
+const col = (samples, i, scale = 1) => samples.map(s => [s[0], s[i] / scale]);
+
+// Everything about one run on one plot. Voltage reads on the left axis and current on the
+// right; temperature and capacity are dotted and have no axis of their own (hover for values).
+function niceTicks(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+function runChart(el, r) {
+  el.innerHTML = '';
+  const s = r.samples, p = r.program, li = p && isLi(p.chemistry), liStore = li && p.mode === 2;
+  if (s.length < 2) { el.append(h('<div class="note">Not enough data yet.</div>')); return; }
+  const ts = s.map(x => x[0]), status = s.map(x => x[1]);
+  const vref = [], aref = [];
+  if (p) {
+    if (p.mode !== 3) vref.push({ label: (liStore ? 'storage target ' : 'charge end ') + (p.target_mv / 1000).toFixed(2) + ' V', value: p.target_mv / 1000 });
+    if (p.mode !== 0 && !liStore) vref.push({ label: 'discharge end ' + (p.cut_mv / 1000).toFixed(2) + ' V', value: p.cut_mv / 1000 });
+    if (li && p.mode !== 3) aref.push({ label: 'charge ends at ' + p.end_ma + ' mA', value: p.end_ma });
+  }
+  const series = [
+    { name: 'Voltage', unit: 'V', digits: 3, color: '--s1', vals: s.map(x => x[2] / 1000), refs: vref, axis: 'left' },
+    { name: 'Current', unit: 'mA', digits: 0, color: '--s2', vals: s.map(x => x[3]), refs: aref, axis: 'right', zero: true },
+    { name: 'Temperature', unit: '°C', digits: 0, color: '--s4', vals: s.map(x => x[5]), refs: [], dotted: true, range: [10, 60] },
+    { name: 'Capacity', unit: 'mAh', digits: 0, color: '--s3', vals: s.map(x => x[4]), refs: [], dotted: true, zero: true },
+  ];
+  const W = Math.max(el.clientWidth, 320), H = Math.max(340, Math.min(520, Math.round(W * 0.42)));
+  const L = 52, R = 56, T = 36, B = 22, tMax = ts.at(-1) || 1, bot = H - B;
+  const x = t => L + t / tMax * (W - L - R);
+  const hours = tMax >= 7200, tu = hours ? 3600 : 60, step = Math.ceil(ts.length / 1500);
+  let g = '', lines = '';
+  for (const q of series) {
+    const all = q.vals.concat(q.refs.map(v => v.value), q.range || []);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1;
+    lo = q.zero ? Math.min(0, lo) : lo - pad; hi += pad;
+    q.y = v => T + (hi - v) / (hi - lo) * (bot - T);
+    if (q.axis) {
+      const left = q.axis === 'left', ax = left ? L - 6 : W - R + 6;
+      for (const v of niceTicks(lo, hi, 6)) {
+        if (left) g += `<line x1="${L}" x2="${W - R}" y1="${q.y(v)}" y2="${q.y(v)}" stroke="var(--grid)"/>`;
+        g += `<text x="${ax}" y="${q.y(v) + 4}" text-anchor="${left ? 'end' : 'start'}">${v.toFixed(left ? 2 : 0)}</text>`;
+      }
+      g += `<line x1="${left ? 8 : W - 22}" x2="${left ? 22 : W - 8}" y1="${T - 16}" y2="${T - 16}" stroke="var(${q.color})" stroke-width="2"/>` +
+        `<text x="${left ? 26 : W - 26}" y="${T - 12}" text-anchor="${left ? 'start' : 'end'}" fill="var(--ink)" font-weight="600">${q.name} (${q.unit})</text>`;
+      for (const v of q.refs)
+        lines += `<line x1="${L}" x2="${W - R}" y1="${q.y(v.value)}" y2="${q.y(v.value)}" stroke="var(--ink2)" stroke-dasharray="6 4"/><text x="${left ? L + 4 : W - R - 4}" y="${q.y(v.value) - 4}" text-anchor="${left ? 'start' : 'end'}">${esc(v.label)}</text>`;
+    }
+    let pts = '';
+    for (let i = 0; i < ts.length; i += step) pts += x(ts[i]).toFixed(1) + ',' + q.y(q.vals[i]).toFixed(1) + ' ';
+    pts += x(tMax).toFixed(1) + ',' + q.y(q.vals.at(-1)).toFixed(1);
+    lines += `<polyline fill="none" stroke="var(${q.color})" stroke-width="2" stroke-linejoin="round" ${q.dotted ? 'stroke-dasharray="1 5" stroke-linecap="round"' : ''} points="${pts}"/>`;
+  }
+  g += `<line x1="${L}" x2="${W - R}" y1="${bot}" y2="${bot}" stroke="var(--axis)"/>`;
+  let lastX = -99;                        // phase changes: a marker down the plot, named at the top
+  for (let i = 0; i < ts.length; i++) {
+    if (i && status[i] === status[i - 1]) continue;
+    const px = x(ts[i]);
+    if (i) g += `<line x1="${px}" x2="${px}" y1="${T}" y2="${bot}" stroke="var(--axis)" stroke-dasharray="2 4"/>`;
+    if (px - lastX > 78 && PHASE[status[i]] && px > L + 130 && px < W - R - 130) { g += `<text x="${px + 4}" y="${T - 12}">${PHASE[status[i]]}</text>`; lastX = px; }
+  }
+  for (let i = 0; i <= 6; i++) {
+    const t = tMax * i / 6;
+    g += `<text x="${x(t)}" y="${H - 5}" text-anchor="middle">${(t / tu).toFixed(tMax / tu < 12 ? 1 : 0)}${i == 6 ? (hours ? ' h' : ' min') : ''}</text>`;
+  }
+  const svg = h(`<svg width="${W}" height="${H}" font-size="11" fill="var(--ink2)">${g}${lines}<line class="cx" y1="${T}" y2="${bot}" stroke="var(--ink2)" visibility="hidden"/><g class="dots"></g></svg>`);
+  const tip = h('<div class="tip"></div>');
+  el.append(svg, tip, h(`<div class="legend">${series.map(q => `<span><svg width="22" height="6" style="display:inline-block;width:22px;vertical-align:middle;margin-right:5px"><line x1="1" x2="21" y1="3" y2="3" stroke="var(${q.color})" stroke-width="2" ${q.dotted ? 'stroke-dasharray="1 5" stroke-linecap="round"' : ''}/></svg>${q.name}${q.axis ? ` (${q.axis} axis)` : ' (no axis, hover for values)'}</span>`).join('')}</div>`));
+  svg.onpointermove = e => {
+    const box = svg.getBoundingClientRect(), px = e.clientX - box.left;
+    const t = Math.min(Math.max((px - L) / (W - L - R), 0), 1) * tMax;
+    let lo = 0, hi = ts.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; ts[m] < t ? lo = m : hi = m; }
+    const i = t - ts[lo] < ts[hi] - t ? lo : hi, cx = x(ts[i]);
+    $('.cx', svg).setAttribute('x1', cx); $('.cx', svg).setAttribute('x2', cx); $('.cx', svg).setAttribute('visibility', 'visible');
+    $('.dots', svg).innerHTML = series.map(q => `<circle cx="${cx}" cy="${q.y(q.vals[i])}" r="4" fill="var(${q.color})" stroke="var(--surface)" stroke-width="2"/>`).join('');
+    tip.innerHTML = `<div style="color:var(--ink2)">${fmtDur(ts[i])}${PHASE[status[i]] ? ' · ' + PHASE[status[i]] : ''}</div>` +
+      series.map(q => `<div><i style="background:var(${q.color})"></i>${q.name}: <b>${q.vals[i].toFixed(q.digits)} ${q.unit}</b></div>`).join('');
+    tip.style.display = 'block';
+    tip.style.left = (px + 16 + tip.offsetWidth > W ? px - tip.offsetWidth - 12 : px + 16) + 'px'; tip.style.top = (T + 10) + 'px';
+  };
+  svg.onpointerleave = () => { tip.style.display = 'none'; $('.cx', svg).setAttribute('visibility', 'hidden'); $('.dots', svg).innerHTML = ''; };
+}
+
+// ------------------------------------------------------------ charger tab
+// Programs of one kind ('charge' or 'test'), grouped by battery size. `size` limits to one group;
+// otherwise the groups matching the slot's voltage come first.
+function presetOptions(sel, kind, size, mv) {
+  const groups = meta.sizes.map(s => s.id).concat([null]).filter(g => !size || g === size);
+  if (mv != null) groups.sort((a, b) => fits(b, mv) - fits(a, mv));
+  let out = '<option value="">Choose a program…</option>';
+  for (const g of groups) {
+    const list = presets.filter(p => (p.size ?? null) === g && (!kind || p.kind === kind));
+    if (list.length) out += `<optgroup label="${esc(g ? sizeLabel(g) : 'Other')}">` + list.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.label)}</option>`).join('') + '</optgroup>';
+  }
+  return out;
+}
+const fits = (size, mv) => { const c = meta.sizes.find(s => s.id === size)?.chemistry; return c ? +(isLi(c) === (mv >= 2000)) : 0; };
+function cellOptions(sel, mv) {
+  let out = '<option value="">No cell (don\'t track)</option>';
+  const groups = [...new Set(cells.map(c => c.size ?? null))];
+  if (mv != null) groups.sort((a, b) => fits(b, mv) - fits(a, mv));
+  for (const g of groups) out += `<optgroup label="${esc(g ? sizeLabel(g) : 'Other')}">` + cells.filter(c => (c.size ?? null) === g).map(c =>
+    `<option value="${c.id}" ${c.id == sel ? 'selected' : ''}>${esc(cellText(c))}${c.state ? ' — ' + STATES[c.state].toLowerCase() + (stateWhen(c) ? ', ' + stateWhen(c) : '') : ''}</option>`).join('') + '</optgroup>';
+  return out;
+}
+let plotSlot = null;
+const plot = {};          // {id, fetched, run} of the run shown in the big chart
+function renderCharger() {
+  const m = $('#main');
+  if (!state) { m.innerHTML = '<p class="note">Loading…</p>'; return; }
+  if (!$('#slots')) {
+    m.innerHTML = `<div class="grid" id="slots"></div><div class="row"><button class="b primary" id="startAll">Start all chosen…</button><span class="note">Nothing starts until you confirm exactly what will run in which slot.</span></div>
+      <div class="card"><div class="tabs" id="ptabs"></div><div id="phead" class="row" style="margin:0;justify-content:space-between"></div><div class="chart full" id="pchart"></div></div>`;
+    $('#startAll').onclick = () => confirmStart(state.slots.filter(s => ready(s) && choice[s.slot]?.preset).map(s => s.slot));
+    for (const s of state.slots) $('#slots').append(h(`<div class="card" id="slot${s.slot}" style="margin:0"></div>`));
+    plot.id = null;
+  }
+  for (const s of state.slots) renderSlot(s);
+  $('#startAll').disabled = !state.slots.some(s => ready(s) && choice[s.slot]?.preset);
+  renderPlot();
+}
+const ready = s => s.status && !s.status.active && !s.starting && s.status.mv >= 100;
+function slotWord(s) { const st = s.status; return !st ? 'Offline' : s.starting ? 'Starting' : st.active || st.error || st.status === 4 ? st.status_name : st.mv < 100 ? 'Empty' : 'Idle'; }
+function renderSlot(s) {
+  const el = $('#slot' + s.slot), st = s.status;
+  if (!choice[s.slot]) {
+    const last = presets.find(p => p.id === s.last_preset);
+    choice[s.slot] = { preset: last ? last.id : '', cell: '', kind: last ? last.kind : 'charge', cap: '' };
+  }
+  const c = choice[s.slot];
+  const mode = !st ? 'off' : s.starting ? 'starting' : st.active ? 'run' : st.mv < 100 ? 'empty' : 'idle';
+  if (el.dataset.mode !== mode) {            // rebuild only on mode change so selects keep focus
+    el.dataset.mode = mode;
+    let body = '';
+    if (mode === 'run') body = `<div class="sub" data-f="desc"></div><div class="big" data-f="v"></div>
+      <div class="stats"><div><span>Current</span><b data-f="a"></b></div><div><span>Capacity</span><b data-f="mah"></b></div><div><span>Time</span><b data-f="time"></b></div>
+      <div><span>Temp</span><b data-f="temp"></b></div><div><span>Resistance</span><b data-f="ir"></b></div><div><span>Cell</span><b data-f="cell"></b></div></div>
+      <div class="row"><button class="b danger" data-a="stop">Stop</button><button class="b" data-a="plot">Show plot</button></div>`;
+    else if (mode === 'idle') body = `<div class="sub" data-f="desc"></div><div class="big" data-f="v"></div>
+      <label>Track as cell (optional)</label><select data-a="cell"></select>
+      <div class="row" style="justify-content:space-between"><label style="margin:0">Program</label><div class="seg" data-a="kind"><button data-k="charge">Charge</button><button data-k="test">Test</button></div></div>
+      <select data-a="preset"></select><div class="note" data-f="pdesc"></div>
+      <label>Cell capacity (mAh, optional)</label><input data-a="cap" type="number" min="10" max="30000" step="10">
+      <div class="note">For an odd cell: sets the safety cut-off to 135 % of this for this start only.</div>
+      <div class="row"><button class="b primary" data-a="start">Start…</button></div>`;
+    else body = `<div class="sub">${mode === 'empty' ? 'No battery' : mode === 'starting' ? 'Writing program and verifying…' : 'No data'}</div><div class="big" data-f="v">–</div>`;
+    el.innerHTML = `<h2>Slot ${s.slot + 1}<span class="badge" data-f="badge"></span></h2>` + body;
+    const ps = $('[data-a=preset]', el), cs = $('[data-a=cell]', el);
+    if (ps) {
+      const fill = () => {
+        const cell = cells.find(x => x.id == c.cell);
+        ps.innerHTML = presetOptions(c.preset, c.kind, cell?.size, st.mv);
+        if (ps.value !== c.preset) c.preset = '';
+        el.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === c.kind));
+      };
+      cs.innerHTML = cellOptions(c.cell, st.mv); fill();
+      el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { c.kind = b.dataset.k; fill(); renderCharger(); });
+      ps.onchange = () => { c.preset = ps.value; renderCharger(); };
+      const ci = $('[data-a=cap]', el);
+      const capHint = () => { ci.placeholder = cells.find(x => x.id == c.cell)?.nominal_mah ? 'from the cell: ' + cells.find(x => x.id == c.cell).nominal_mah : 'not set'; };
+      ci.value = c.cap; capHint(); ci.oninput = () => { c.cap = ci.value; };
+      cs.onchange = () => {
+        c.cell = cs.value;
+        const def = presets.find(p => p.id === cells.find(x => x.id == cs.value)?.preset_id);
+        if (def) { c.preset = def.id; c.kind = def.kind; }
+        capHint(); fill(); renderCharger();
+      };
+      $('[data-a=start]', el).onclick = () => confirmStart([s.slot]);
+    }
+    if (mode === 'run') {
+      $('[data-a=stop]', el).onclick = async () => { if (confirm(`Stop slot ${s.slot + 1}?`)) { try { await api('stop', 'POST', { slot: s.slot }); } catch (e) { alert(e.message); } refresh(); } };
+      $('[data-a=plot]', el).onclick = () => { plotSlot = s.slot; renderPlot(); $('#ptabs').scrollIntoView({ behavior: 'smooth' }); };
+    }
+  }
+  const set = (f, v, html) => { const n = $(`[data-f=${f}]`, el); if (!n) return; if (html) { if (n.innerHTML !== v) n.innerHTML = v; } else if (n.textContent !== String(v)) n.textContent = v; };
+  const badge = $('[data-f=badge]', el);
+  badge.textContent = slotWord(s);
+  badge.className = 'badge' + (!st ? '' : st.error ? ' err' : st.active ? ' run' : st.status === 4 ? ' done' : '');
+  if (!st) return;
+  if (mode !== 'empty') set('v', fmtV(st.mv));
+  if (mode === 'run') {
+    set('desc', s.run ? (s.run.preset_name ? s.run.preset_name + ' — ' : '') + s.run.description : st.chemistry + ' · ' + st.mode_name);
+    set('a', st.ma + ' mA'); set('mah', st.mah + ' mAh'); set('time', fmtDur(st.seconds)); set('temp', st.temp + ' °C');
+    set('ir', st.ir_mohm ? st.ir_mohm + ' mΩ' : '–');
+    const cell = cells.find(x => x.id == s.run?.cell_id);
+    set('cell', cell ? cellChip(cell, false) : '–', true);
+  } else if (mode === 'idle') {
+    set('desc', st.status === 4 ? `Finished: ${st.mah} mAh${st.ir_mohm ? ', ' + st.ir_mohm + ' mΩ' : ''}` : st.error ? st.status_name : 'Battery inserted, idle');
+    set('pdesc', presets.find(p => p.id === c.preset)?.description || '');
+    $('[data-a=start]', el).disabled = !c.preset;
+  }
+}
+// One large plot under the slots; the tab bar picks the slot. Shows the running program,
+// or the last one recorded for that slot (curves survive pulling the battery).
+async function renderPlot(force) {
+  if (!$('#ptabs')) return;
+  if (plotSlot == null) plotSlot = (state.slots.find(s => s.status?.active) || state.slots.find(s => s.plot_run) || state.slots[0]).slot;
+  const tabs = state.slots.map(s => `<button data-s="${s.slot}" class="${s.slot === plotSlot ? 'on' : ''}">Slot ${s.slot + 1}<small>${slotWord(s)}</small></button>`).join('');
+  if ($('#ptabs').dataset.html !== tabs) {
+    $('#ptabs').innerHTML = tabs; $('#ptabs').dataset.html = tabs;
+    $('#ptabs').querySelectorAll('button').forEach(b => b.onclick = () => { plotSlot = +b.dataset.s; renderPlot(); });
+  }
+  const s = state.slots[plotSlot], id = s.plot_run, running = !!s.run;
+  if (!id) { plot.id = null; $('#phead').innerHTML = ''; $('#pchart').innerHTML = '<p class="note">Nothing has been recorded for this slot yet.</p>'; return; }
+  if (!force && plot.id === id && (!running && plot.run?.ended || Date.now() - plot.fetched < 6000)) return;
+  const first = plot.id !== id;
+  plot.id = id; plot.fetched = Date.now();
+  let run; try { run = await api('runs/' + id); } catch { return; }
+  if (plot.id !== id || !$('#pchart')) return;
+  plot.run = run;
+  const cell = cells.find(x => x.id == run.cell_id);
+  $('#phead').innerHTML = `<div><b>${running ? 'Running' : 'Last run'}: ${esc(run.preset_name || run.description || '')}</b>${cell ? ' · ' + cellChip(cell) : ''}
+    <div class="note">${esc(run.description || '')} · started ${fmtDate(run.started)}${run.ended ? ' · ' + esc(run.result) : ''}</div></div>
+    <button class="b" id="pdet">Details</button>`;
+  $('#pdet').onclick = () => showRun(id);
+  if (first || !$('#pchart .tip') || $('#pchart .tip').style.display !== 'block') runChart($('#pchart'), run);   // don't redraw under the pointer
+}
+let resizeT; addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (plot.run && $('#pchart')) runChart($('#pchart'), plot.run); }, 150); });
+
+// ------------------------------------------------------------ start confirmation
+const CYCLE_TEXT = {
+  'C>D': n => `${n} × (charge, discharge) — ends empty`,
+  'C>D>C': n => `${n} × (charge, discharge), then a final charge — ends full`,
+  'D>C': n => `${n} × (discharge, charge) — ends full`,
+  'D>C>D': n => `${n} × (discharge, charge), then a final discharge — ends empty`,
+};
+function programTable(p) {
+  const li = isLi(p.chemistry), ni = isNi(p.chemistry);
+  const breakin = ni && p.mode === 2, rows = [['Chemistry', p.chemistry], ['Mode', breakin ? 'Break-in' : p.mode === 2 ? 'Storage' : MODES[p.mode]]];
+  if (p.mode !== 3) rows.push(['Charge', `${p.charge_ma} mA to ${(p.target_mv / 1000).toFixed(2)} V` + (li ? `, end at ${p.end_ma} mA` : ni ? `, −ΔV ${p.delta_peak_mv} mV` : '')]);
+  if (p.mode !== 0) rows.push(['Discharge', `${p.discharge_ma} mA to ${(p.cut_mv / 1000).toFixed(2)} V`]);
+  if (p.mode === 4 || breakin) rows.push(['Cycle order', p.cycle_mode + ': ' + CYCLE_TEXT[p.cycle_mode](p.mode === 4 ? p.cycles : 1)]);
+  rows.push([breakin ? 'Nominal capacity' : 'Capacity cut-off', p.capacity_mah ? p.capacity_mah + ' mAh' : 'off'],
+    ['Time cut-off', p.cut_time_min && !breakin ? p.cut_time_min + ' min' : 'off'], ['Temperature cut-off', p.cut_temp_c + ' °C'],
+    ['Trickle', p.trickle_ma ? p.trickle_ma + ' mA' : 'off']);
+  return '<div class="kv">' + rows.map(r => `<span>${r[0]}</span><span>${esc(r[1])}</span>`).join('') + '</div>';
+}
+function openDlg(html, wide) { const d = $('#dlg'); d.className = wide ? 'wide' : ''; d.innerHTML = html; if (!d.open) d.showModal(); return d; }
+async function confirmStart(slots) {
+  const plans = slots.map(i => ({ slot: i, st: state.slots[i].status, preset: presets.find(p => p.id === choice[i].preset), cell: cells.find(c => c.id == choice[i].cell) })).filter(p => p.preset);
+  if (!plans.length) return;
+  let exact;          // what the server will really run: the program fitted to the tracked cell
+  try { exact = await api('plan', 'POST', { items: plans.map(p => ({ preset_id: p.preset.id, cell_id: p.cell?.id, capacity: choice[p.slot].cap })) }); } catch (e) { alert(e.message); return; }
+  plans.forEach((p, i) => Object.assign(p, exact[i]));
+  const d = openDlg(`<h3>Start ${plans.length > 1 ? plans.length + ' slots' : 'slot ' + (plans[0].slot + 1)}?</h3>` +
+    plans.map(p => `<div class="plan"><b>Slot ${p.slot + 1}</b> <span class="note">reads ${fmtV(p.st.mv)}</span>${p.cell ? ' · ' + cellChip(p.cell) : ''}
+      <div>${esc(p.preset.name)}</div>${p.note ? `<div class="note">Fitted: ${esc(p.note)}</div>` : ''}${programTable(p.program)}</div>`).join('') +
+    `<p class="note">Other slots are not touched. After starting, the app checks the charger is running exactly this program and stops the slot if not.</p>
+     <div id="dres"></div><div class="row" style="justify-content:flex-end"><button class="b" id="dno">Cancel</button><button class="b primary" id="dyes">Start</button></div>`);
+  $('#dno').onclick = () => d.close();
+  $('#dyes').onclick = async () => {
+    $('#dyes').disabled = $('#dno').disabled = true; $('#dyes').textContent = 'Starting…';
+    try {
+      const res = await api('start', 'POST', { confirmed: true, starts: plans.map(p => ({ slot: p.slot, preset_id: p.preset.id, cell_id: p.cell?.id, capacity: choice[p.slot].cap })) });
+      const bad = res.results.filter(r => !r.ok);
+      if (!bad.length) { d.close(); plotSlot = plans[0].slot; }
+      else { $('#dres').innerHTML = bad.map(r => `<p class="err"><b>Slot ${r.slot + 1} not started:</b> ${esc(r.error)}</p>`).join(''); $('#dyes').remove(); $('#dno').textContent = 'Close'; }
+    } catch (e) { $('#dres').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    $('#dno').disabled = false; refresh();
+  };
+}
+
+// ------------------------------------------------------------ history
+function runsTable(runs, withCell = true) {
+  if (!runs.length) return '<p class="note">No runs recorded yet.</p>';
+  return `<div class="scroll"><table><tr><th>Started</th><th>Slot</th>${withCell ? '<th>Cell</th>' : ''}<th>Program</th><th>Result</th><th class="n">Charged</th><th class="n">Discharged</th><th class="n">IR</th><th class="n">Duration</th></tr>` +
+    runs.map(r => `<tr class="click" data-run="${r.id}"><td>${fmtDate(r.started)}</td><td>${r.slot + 1}</td>${withCell ? `<td>${cellChip(cells.find(c => c.id === r.cell_id))}</td>` : ''}<td>${esc(r.preset_name || r.description || '')}</td><td>${esc(r.ended ? r.result : 'Running')}</td>
+      <td class="n">${r.charged_mah != null ? r.charged_mah + ' mAh' : '–'}</td><td class="n">${r.discharged_mah != null ? r.discharged_mah + ' mAh' : '–'}</td><td class="n">${r.ir_mohm ? r.ir_mohm + ' mΩ' : '–'}</td><td class="n">${fmtDur(r.seconds)}</td></tr>`).join('') + '</table></div>';
+}
+function bindRuns(el) { el.querySelectorAll('[data-run]').forEach(tr => tr.onclick = () => showRun(+tr.dataset.run)); }
+async function renderHistory() {
+  cells = await api('cells');
+  const m = $('#main'); m.innerHTML = '<div class="card">' + runsTable(await api('runs')) + '</div>'; bindRuns(m);
+}
+async function showRun(id) {
+  const r = await api('runs/' + id);
+  const d = openDlg(`<h3>Slot ${r.slot + 1} · ${fmtDate(r.started)}</h3><div>${esc((r.preset_name ? r.preset_name + ' — ' : '') + (r.description || ''))}</div>
+    <div class="kv"><span>Result</span><span>${esc(r.ended ? r.result : 'Running')}</span><span>Charged</span><span>${dash(r.charged_mah)} mAh</span><span>Discharged</span><span>${dash(r.discharged_mah)} mAh</span>
+    <span>End voltage</span><span>${r.end_mv ? fmtV(r.end_mv) : '–'}</span><span>Resistance</span><span>${r.ir_mohm ? r.ir_mohm + ' mΩ' : '–'}</span><span>Max temp</span><span>${dash(r.max_temp)} °C</span><span>Duration</span><span>${fmtDur(r.seconds)}</span></div>
+    <div class="chart full" id="rchart"></div>
+    <label>Cell</label><select id="rcell">${cellOptions(r.cell_id)}</select>
+    <div class="row" style="justify-content:space-between"><span><a class="b" href="/api/runs/${id}.csv" style="text-decoration:none;display:inline-block" >Export CSV</a> <button class="b danger" id="rdel">Delete</button></span><button class="b" id="rclose">Close</button></div>`, true);
+  runChart($('#rchart'), r);
+  $('#rcell').onchange = async e => { await api('runs/' + id, 'PATCH', { cell_id: +e.target.value || null }); cells = await api('cells'); if (tab !== 'Charger') show(); };
+  $('#rdel').onclick = async () => { if (!confirm('Delete this run and its curve?')) return; try { await api('runs/' + id, 'DELETE'); d.close(); show(); } catch (e) { alert(e.message); } };
+  $('#rclose').onclick = () => d.close();
+}
+
+// ------------------------------------------------------------ cells
+async function renderCells(openId) {
+  cells = await api('cells');
+  const m = $('#main');
+  m.innerHTML = `<div class="card"><div class="row" style="margin:0 0 8px"><button class="b primary" id="addCell">Add cell</button><span class="note">Only for cells you want to follow over time: mark each with a colour and a number. Everything else is still logged under History.</span></div>
+    ${cells.length ? `<div class="scroll"><table><tr><th>Cell</th><th>Type</th><th>Last seen as</th><th>Last test</th><th class="n">Runs</th><th>Notes</th></tr>` + cells.map(c =>
+      `<tr class="click" data-cell="${c.id}"><td>${cellChip(c, false)}</td><td>${esc(sizeLabel(c.size))}${c.model ? ` <span class="note">${esc(c.model)}</span>` : ''}</td><td>${stateBadge(c)} <span class="note">${stateWhen(c)}</span></td>
+       <td>${testText(c)}${c.test_time ? ` <span class="note">${fmtDay(c.test_time)}</span>` : ''}</td><td class="n">${c.run_count}</td><td>${esc(c.notes)}</td></tr>`).join('') + '</table></div>' : ''}</div><div id="cellDetail"></div>`;
+  $('#addCell').onclick = () => editCell({});
+  m.querySelectorAll('[data-cell]').forEach(tr => tr.onclick = () => cellDetail(+tr.dataset.cell));
+  if (openId) cellDetail(openId);
+}
+async function cellDetail(id) {
+  const c = cells.find(x => x.id === id), runs = await api('runs?cell_id=' + id), el = $('#cellDetail');
+  el.innerHTML = `<div class="card" style="margin-top:14px"><h2><span>${cellChip(c)}</span><button class="b" id="edc">Edit</button></h2>
+    <div class="kv" style="font-size:14px;margin:8px 0"><span>Last seen as</span><span>${stateBadge(c)} ${stateWhen(c)}${c.last_preset_name ? ' <span class="note">after ' + esc(c.last_preset_name) + '</span>' : ''}</span>
+    <span>Last test</span><span>${testText(c)}${c.test_time ? ' <span class="note">' + fmtDay(c.test_time) + '</span>' : ' <span class="note">run a capacity test to measure it</span>'}</span>
+    <span>Nominal</span><span>${c.nominal_mah ? c.nominal_mah + ' mAh' : '–'}${c.model ? ' <span class="note">' + esc(c.model) + '</span>' : ''}</span></div>
+    <div class="chart" id="trend"></div><div class="chart" id="trendIr"></div><div class="chart" id="overlay"></div>${runsTable(runs, false)}</div>`;
+  $('#edc').onclick = () => editCell(c);
+  bindRuns(el);
+  const done = runs.filter(r => r.ended).reverse();
+  trendChart($('#trend'), 'Measured discharge capacity per run (mAh)', 'mAh', done.filter(r => r.discharged_mah), 'discharged_mah', '--s3');
+  trendChart($('#trendIr'), 'Internal resistance per run (mΩ)', 'mΩ', done.filter(r => r.ir_mohm), 'ir_mohm', '--s2');
+  const last = runs.slice(0, 4).reverse(), full = await Promise.all(last.map(r => api('runs/' + r.id)));
+  chart($('#overlay'), 'Voltage curves, last ' + full.length + ' runs (V)', 'V', full.map((r, i) => ({ name: fmtDate(r.started), color: SERIES[i], pts: col(r.samples, 2, 1000) })), 3);
+}
+// Value per run, in run order: dots joined by a line, hover for the date.
+function trendChart(el, title, unit, runs, key, color) {
+  el.innerHTML = `<h4>${esc(title)}</h4>`;
+  if (!runs.length) { el.append(h('<div class="note">No measurements yet.</div>')); return; }
+  const W = 560, H = 130, L = 46, R = 12, T = 8, B = 20, vals = runs.map(r => r[key]);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.15 || hi * 0.1; lo = Math.max(0, lo - pad); hi += pad;
+  const x = i => runs.length === 1 ? (L + W - R) / 2 : L + 10 + i / (runs.length - 1) * (W - L - R - 20), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = '';
+  for (let i = 0; i <= 2; i++) { const v = lo + (hi - lo) * i / 2; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`; }
+  g += `<polyline fill="none" stroke="var(${color})" stroke-width="2" points="${vals.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>`;
+  g += vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(${color})" stroke="var(--surface)" stroke-width="2"/><rect data-i="${i}" x="${x(i) - 14}" y="0" width="28" height="${H}" fill="transparent"/>`).join('');
+  g += `<text x="${L}" y="${H - 5}">${fmtDate(runs[0].started)}</text>` + (runs.length > 1 ? `<text x="${W - R}" y="${H - 5}" text-anchor="end">${fmtDate(runs.at(-1).started)}</text>` : '');
+  const svg = h(`<svg viewBox="0 0 ${W} ${H}" font-size="11" fill="var(--ink2)">${g}</svg>`), tip = h('<div class="tip"></div>');
+  el.append(svg, tip);
+  svg.querySelectorAll('rect').forEach(r => { r.onpointerenter = () => { const i = +r.dataset.i, box = svg.getBoundingClientRect(); tip.innerHTML = `<div style="color:var(--ink2)">${fmtDate(runs[i].started)}</div><b>${vals[i]} ${unit}</b>`; tip.style.display = 'block'; tip.style.left = Math.min(x(i) / W * box.width + 10, box.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '20px'; }; r.onpointerleave = () => tip.style.display = 'none'; });
+}
+function editCell(c) {
+  const v = { size: c.size || meta.sizes[0].id, color: c.color || meta.colors[0].name };
+  const nextNumber = () => 1 + Math.max(0, ...cells.filter(x => x.size === v.size && x.color === v.color && x.id !== c.id).map(x => x.number));
+  const d = openDlg(`<h3>${c.id ? 'Edit cell' : 'Add cell'}</h3>
+    <label>Type</label><div class="seg" id="csize">${meta.sizes.map(s => `<button data-v="${s.id}">${esc(s.label)}</button>`).join('')}</div>
+    <label>Marker colour</label><div class="swatches" id="ccol">${meta.colors.map(k => `<button data-v="${k.name}" title="${k.name}" style="background:${k.hex}"></button>`).join('')}</div>
+    <div class="form2"><div><label>Number</label><input id="cnum" type="number" min="1" value="${c.number ?? ''}"><div class="hint">Write the same number on the cell. Type, colour and number together identify it.</div></div>
+    <div><label>Nominal capacity (mAh, optional)</label><input id="cn" type="number" value="${c.nominal_mah ?? ''}"><div class="hint">What the label says. Programs are then fitted to this cell (a tighter safety cut-off, break-in sized for it), and test results are also shown as a percentage of it.</div></div>
+    <div id="wmodel"><label>Model (optional)</label><select id="cmodel"></select><div class="hint">Picking one fills in the capacity.</div></div></div>
+    <label>Default program</label><select id="cp"></select><div class="hint">Pre-selected whenever you pick this cell in a slot.</div>
+    <label>Notes</label><textarea id="cno" rows="2">${esc(c.notes)}</textarea><div id="dres"></div>
+    <div class="row" style="justify-content:space-between"><span>${c.id ? '<button class="b danger" id="cdel">Delete</button>' : ''}</span><span><button class="b" id="dno">Cancel</button> <button class="b primary" id="dyes">Save</button></span></div>`);
+  const sync = (auto) => {
+    d.querySelectorAll('#csize button').forEach(b => b.classList.toggle('on', b.dataset.v === v.size));
+    d.querySelectorAll('#ccol button').forEach(b => b.classList.toggle('on', b.dataset.v === v.color));
+    const keep = $('#cp').value || c.preset_id;
+    $('#cp').innerHTML = presetOptions(keep, null, v.size).replace('Choose a program…', 'None');
+    if (auto && !c.id) $('#cnum').value = nextNumber();
+    const models = meta.models[v.size] || [], cur = $('#cmodel').value || c.model || '';
+    $('#wmodel').style.display = models.length ? '' : 'none';
+    $('#cmodel').innerHTML = '<option value="">–</option>' + models.map(m => `<option value="${esc(m.name)}" data-mah="${m.mah}" ${m.name === cur ? 'selected' : ''}>${esc(m.name)} · ${m.mah} mAh</option>`).join('');
+  };
+  $('#cmodel').onchange = e => { const mah = e.target.selectedOptions[0].dataset.mah; if (mah) $('#cn').value = mah; };
+  d.querySelectorAll('#csize button').forEach(b => b.onclick = () => { v.size = b.dataset.v; sync(true); });
+  d.querySelectorAll('#ccol button').forEach(b => b.onclick = () => { v.color = b.dataset.v; sync(true); });
+  sync(true);
+  $('#dno').onclick = () => d.close();
+  if (c.id) $('#cdel').onclick = async () => { if (confirm('Delete this cell? Its runs stay in History.')) { await api('cells/' + c.id, 'DELETE'); d.close(); renderCells(); } };
+  $('#dyes').onclick = async () => {
+    try { const r = await api('cells', 'POST', { id: c.id, size: v.size, color: v.color, number: $('#cnum').value, nominal_mah: $('#cn').value, model: $('#cmodel').value, preset_id: $('#cp').value, notes: $('#cno').value }); d.close(); renderCells(r.id); }
+    catch (e) { $('#dres').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+}
+
+// ------------------------------------------------------------ programs
+let progKind = 'charge';
+async function renderPresets() {
+  presets = await api('presets');
+  const m = $('#main'), groups = meta.sizes.map(s => s.id).concat([null]);
+  m.innerHTML = `<div class="row" style="margin:0 0 14px;justify-content:space-between"><div class="seg" id="pk"><button data-k="charge">Charging</button><button data-k="test">Testing</button></div>
+    <span class="note">${progKind === 'charge' ? 'Programs that leave a cell ready to use or to store.' : 'Programs that measure or exercise a cell. They take hours and discharge it along the way.'}</span><button class="b primary" id="addP">New program</button></div>` +
+    groups.map(g => {
+      const list = presets.filter(p => (p.size ?? null) === g && p.kind === progKind);
+      return list.length ? `<div class="card"><h2>${esc(g ? sizeLabel(g) : 'Other')}</h2><div class="scroll"><table>${list.map(p =>
+        `<tr class="click" data-p="${esc(p.id)}"><td style="width:38%"><b>${esc(p.label)}</b></td><td>${esc(p.description)}</td><td class="n note">${p.builtin ? 'built-in' : 'custom'}</td></tr>`).join('')}</table></div></div>` : '';
+    }).join('');
+  m.querySelectorAll('#pk button').forEach(b => { b.classList.toggle('on', b.dataset.k === progKind); b.onclick = () => { progKind = b.dataset.k; renderPresets(); }; });
+  $('#addP').onclick = () => editPreset({ name: '', builtin: false, size: meta.sizes[0].id, program: progKind === 'charge' ? { chemistry: 'NiMH', mode: 0, charge_ma: 1000 } : { chemistry: 'NiMH', mode: 1, charge_ma: 1000, discharge_ma: 500 } });
+  m.querySelectorAll('[data-p]').forEach(tr => tr.onclick = () => editPreset(presets.find(p => p.id === tr.dataset.p)));
+}
+const MODE_HINT = g => [
+  'Charge the cell until it is full, then stop.',
+  'Charge, rest, discharge, rest, charge again. The discharge measures the real capacity, and the cell ends up full. This is the capacity test.',
+  isNi(g.chemistry) ? 'Break-in: a slow 16-hour charge at a tenth of the capacity, a rest, then a slow discharge and another charge. Forms new cells and revives neglected ones. Takes about 40 hours.'
+    : 'Storage: bring the cell to its storage voltage, charging or discharging as needed. Use it before putting cells away for months.',
+  'Discharge the cell down to the end voltage, then stop. The cell ends up empty.',
+  'Repeat charge and discharge several times, in the order chosen under "Cycle order". Each discharge measures capacity.',
+][g.mode];
+// [key, label, hint, shown-when]
+const FIELDS = [
+  ['charge_ma', 'Charge current (mA)', 'Higher is faster and warmer. About half the capacity per hour is a normal rate (1000 mA for a 2000 mAh cell). NiMH needs at least a third of its capacity per hour, or the charger may miss the "full" signal.', g => g.mode !== 3],
+  ['target_mv', 'Charge end voltage (mV)', 'Li-ion: the voltage the cell is charged to (4200 standard; 4100 gives a little less capacity but a longer life). In Storage mode this is the storage voltage. NiMH: only a safety ceiling, since "full" is detected by −ΔV.', g => g.mode !== 3],
+  ['end_ma', 'Termination current (mA)', 'Li-ion charging ends when the current has tapered down to this value. Lower fills the cell a little more and takes longer. A tenth of the charge current is usual.', g => g.mode !== 3 && isLi(g.chemistry)],
+  ['delta_peak_mv', '−ΔV sensitivity (mV)', 'A full NiMH cell shows a small voltage drop; charging stops when the voltage has fallen this far below its peak. 3 mV is sensitive and gentle. Larger values are less likely to stop early but overcharge slightly. 0 stops as soon as the voltage stops rising.', g => g.mode !== 3 && isNi(g.chemistry)],
+  ['trickle_ma', 'Trickle current (mA, 0 = off)', 'A small current that keeps flowing after the cell is full, to keep it topped up. Leave off for low-self-discharge cells such as Eneloop.', g => g.mode !== 3 && isNi(g.chemistry)],
+  ['discharge_ma', 'Discharge current (mA)', 'Capacity is usually measured at a fifth to a half of the capacity per hour. Higher currents finish sooner and read slightly lower.', g => g.mode !== 0],
+  ['cut_mv', 'Discharge end voltage (mV)', 'Discharging stops at this voltage. Li-ion: 3000 is safe, never below 2500. NiMH: 1000.', g => g.mode !== 0],
+  ['cycles', 'Cycles', 'How many times the charge/discharge pair is repeated.', g => g.mode === 4],
+  ['charge_rest_min', 'Rest after charge (min)', 'Pause after each charge so the cell can cool and its voltage settle before the next step.', g => g.mode !== 0 && g.mode !== 3],
+  ['discharge_rest_min', 'Rest after discharge (min)', 'Pause after each discharge before charging again.', g => g.mode !== 0 && g.mode !== 3],
+  ['capacity_mah', 'Capacity cut-off (mAh, 0 = off)', 'Safety stop: ends a charge or discharge once this much has gone in or out, in case "full" is never detected. Set it to about 130 % of the cell\'s capacity. For Break-in this is instead the cell\'s nominal capacity, which sets the currents.', g => true],
+  ['cut_time_min', 'Time cut-off (min, 0 = off)', 'Safety stop: ends the step after this many minutes whatever the cell is doing.', g => !(isNi(g.chemistry) && g.mode === 2)],
+  ['cut_temp_c', 'Temperature cut-off (°C)', 'Safety stop: ends the program if the cell gets hotter than this. 45 °C is a sensible limit.', g => true],
+];
+function editPreset(p) {
+  const g = p.program, own = p.id && !p.builtin;
+  const d = openDlg(`<h3>${p.id ? esc(p.name) : 'New program'}</h3><label>Name</label><input id="pn" value="${esc(p.builtin ? p.label + ' (copy)' : p.name)}">
+    <div class="form2"><div><label>Battery size</label><select id="f_size">${meta.sizes.map(s => `<option value="${s.id}" ${s.id === p.size ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}<option value="" ${p.size ? '' : 'selected'}>Other</option></select><div class="hint">Which group the program is listed under.</div></div>
+    <div><label>Chemistry</label><select id="f_chemistry">${CHEMS.map(x => `<option ${x === g.chemistry ? 'selected' : ''}>${x}</option>`).join('')}</select><div class="hint">NiMH for rechargeable AA/AAA (Eneloop included). LiIon for ordinary 18650/21700 cells (4.20 V). It sets the allowed voltages, so a wrong choice is refused when the cell's voltage doesn't fit.</div></div>
+    <div><label>Mode</label><select id="f_mode">${MODES.map((x, i) => `<option value="${i}" ${i === g.mode ? 'selected' : ''}>${x}</option>`).join('')}</select><div class="hint" id="h_mode"></div></div>
+    <div id="w_cycle_mode"><label>Cycle order</label><select id="f_cycle_mode">${Object.keys(CYCLE_TEXT).map(x => `<option ${x === (g.cycle_mode || 'C>D>C') ? 'selected' : ''}>${x}</option>`).join('')}</select><div class="hint" id="h_cycle"></div></div>
+    ${FIELDS.map(([k, l, hint]) => `<div id="w_${k}"><label>${l}</label><input id="f_${k}" type="number" value="${g[k] ?? ''}" placeholder="default"><div class="hint">${esc(hint)}</div></div>`).join('')}</div>
+    <p class="note">Blank fields use the safe default for the chemistry. Only the settings that apply to the chosen mode are shown.</p><div id="dres"></div>
+    <div class="row" style="justify-content:space-between"><span>${own ? '<button class="b danger" id="pdel">Delete</button>' : ''}</span><span><button class="b" id="dno">Close</button> <button class="b" id="pchk">Check</button> <button class="b primary" id="dyes">${p.builtin ? 'Save as new' : 'Save'}</button></span></div>`);
+  const cur = () => ({ chemistry: $('#f_chemistry').value, mode: +$('#f_mode').value });
+  const sync = () => {
+    const c = cur(), cyc = c.mode === 4 || (isNi(c.chemistry) && c.mode === 2);
+    for (const [k, , , on] of FIELDS) $('#w_' + k).style.display = on(c) ? '' : 'none';
+    $('#w_cycle_mode').style.display = cyc ? '' : 'none';
+    $('#h_mode').textContent = MODE_HINT(c);
+    $('#h_cycle').textContent = 'C = charge, D = discharge. ' + CYCLE_TEXT[$('#f_cycle_mode').value](c.mode === 4 ? (+$('#f_cycles').value || 1) : 1) + '.';
+  };
+  $('#f_mode').onchange = $('#f_cycle_mode').onchange = $('#f_cycles').oninput = sync;
+  $('#f_chemistry').onchange = () => { for (const k of ['target_mv', 'cut_mv', 'end_ma']) $('#f_' + k).value = ''; sync(); };   // voltages differ per chemistry
+  sync();
+  const read = () => {
+    const c = cur(), o = { ...c };
+    if ($('#w_cycle_mode').style.display !== 'none') o.cycle_mode = $('#f_cycle_mode').value;
+    for (const [k, , , on] of FIELDS) { const v = $('#f_' + k).value; if (v !== '' && on(c)) o[k] = +v; }
+    return o;
+  };
+  const fail = e => $('#dres').innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  $('#dno').onclick = () => d.close();
+  $('#pchk').onclick = async () => { try { const r = await api('preview', 'POST', read()); $('#dres').innerHTML = `<p><b>${esc(r.description)}</b></p>` + programTable(r.program); } catch (e) { fail(e); } };
+  if ($('#pdel')) $('#pdel').onclick = async () => { await api('presets/' + encodeURIComponent(p.id), 'DELETE'); d.close(); renderPresets(); };
+  $('#dyes').onclick = async () => { try { await api('presets', 'POST', { id: own ? p.id : undefined, name: $('#pn').value, size: $('#f_size').value, program: read() }); d.close(); renderPresets(); } catch (e) { fail(e); } };
+}
+
+// ------------------------------------------------------------ shell
+const TABS = { Charger: renderCharger, History: renderHistory, Cells: renderCells, Programs: renderPresets };
+function show(t = tab) {
+  tab = t;
+  $('#nav').innerHTML = Object.keys(TABS).map(k => `<button class="${k === tab ? 'on' : ''}">${k}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = async () => { if (b.textContent === 'Charger') [presets, cells] = await Promise.all([api('presets'), api('cells')]); $('#main').innerHTML = ''; show(b.textContent); });
+  Promise.resolve(TABS[tab]()).catch(e => $('#main').innerHTML = `<p class="err">${esc(e.message)}</p>`);
+}
+async function refresh() {
+  try {
+    state = await api('state');
+    $('#conn').innerHTML = `<span class="dot ${state.connected ? 'ok' : ''}"></span>${state.connected ? 'Connected' + (state.firmware ? ' · firmware ' + state.firmware : '') : esc(state.error || 'Disconnected')}`;
+    $('#banner').style.display = 'none';
+    if (!state.connected) for (const s of state.slots) s.status = null;
+  } catch (e) { $('#banner').textContent = 'The mc3000 service is not reachable.'; $('#banner').style.display = 'block'; }
+  if (tab === 'Charger') renderCharger();
+}
+(async () => { [presets, cells, meta] = await Promise.all([api('presets'), api('cells'), api('meta')]); show(); await refresh(); setInterval(refresh, 2000); })();
+</script>
+</body>
+</html>

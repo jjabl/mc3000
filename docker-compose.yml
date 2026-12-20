@@ -1,0 +1,14 @@
+# MC3000 on a home server: the charger plugged into a USB port, the site on port 8300.
+# The site has no login: keep it on the home network only.
+services:
+  mc3000:
+    build: .
+    container_name: mc3000
+    restart: unless-stopped
+    ports:
+      - "8300:8300"
+    volumes:
+      - ./data:/data          # the database of cells and runs
+      - /dev:/dev             # the charger's hidraw device gets a new number when replugged
+      - /sys:/sys:ro          # used to find which hidraw device is the charger
+    privileged: true          # needed to open the hidraw device whatever its number

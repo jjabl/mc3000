@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+dist/
+data/
+*.log
+*.db
+# SkyRC's firmware and images derived from it are not redistributed; see firmware/extract_stock.py
+firmware/*.hex
+*.zip
+*.exe
