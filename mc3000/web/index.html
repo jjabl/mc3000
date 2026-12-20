@@ -219,6 +219,21 @@ function niceTicks(lo, hi, n) {
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(6));
   return out;
 }
+// The charger pauses the current briefly to measure the cell, and a status poll that lands on a
+// pause reads low. Those dips say nothing about the charge, so the plotted current is the upper
+// quartile of the readings within a minute either side, kept inside one phase of the program.
+function smoothCurrent(ts, vals, status) {
+  const out = new Array(vals.length), HALF = 60;
+  let a = 0, b = 0;
+  for (let i = 0; i < vals.length; i++) {
+    while (ts[a] < ts[i] - HALF || status[a] !== status[i] && a < i) a++;
+    if (b < i) b = i;
+    while (b + 1 < vals.length && ts[b + 1] <= ts[i] + HALF && status[b + 1] === status[i]) b++;
+    const w = vals.slice(a, b + 1).sort((x, y) => x - y);
+    out[i] = w[Math.min(w.length - 1, Math.floor(w.length * 0.8))];
+  }
+  return out;
+}
 function runChart(el, r) {
   el.innerHTML = '';
   const s = r.samples, p = r.program, li = p && isLi(p.chemistry), liStore = li && p.mode === 2;
@@ -232,7 +247,7 @@ function runChart(el, r) {
   }
   const series = [
     { name: 'Voltage', unit: 'V', digits: 3, color: '--s1', vals: s.map(x => x[2] / 1000), refs: vref, axis: 'left' },
-    { name: 'Current', unit: 'mA', digits: 0, color: '--s2', vals: s.map(x => x[3]), refs: aref, axis: 'right', zero: true },
+    { name: 'Current, smoothed', unit: 'mA', digits: 0, color: '--s2', vals: smoothCurrent(ts, s.map(x => x[3]), status), refs: aref, axis: 'right', zero: true },
     { name: 'Temperature', unit: '°C', digits: 0, color: '--s4', vals: s.map(x => x[5]), refs: [], dotted: true, range: [10, 60] },
     { name: 'Capacity', unit: 'mAh', digits: 0, color: '--s3', vals: s.map(x => x[4]), refs: [], dotted: true, zero: true },
   ];
