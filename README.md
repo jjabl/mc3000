@@ -5,7 +5,7 @@ tools that came out of making it work: a Linux firmware flasher that succeeds wh
 SkyRC's Windows updater fails, and a small firmware patch that lets USB start and stop
 single slots.
 
-No cloud account and no phone app are involved. It runs on a laptop, a Raspberry Pi or a NAS.
+Direct connection to the charger with no reliance on the official app.
 
 **This is a hobby project, not affiliated with SkyRC. It controls a battery charger and
 can replace its firmware. Read the safety section, and use it at your own risk.**
