@@ -316,8 +316,10 @@ class Api:
             number = int(b.get("number"))
         except (TypeError, ValueError):
             number = 0
-        if size not in SIZE_IDS or color not in COLOR_NAMES or not 1 <= number <= 9999:
-            raise web.HTTPBadRequest(text="a cell needs a type, a colour and a number")
+        if size not in SIZE_IDS or color not in COLOR_NAMES:
+            raise web.HTTPBadRequest(text="a cell needs a type and a colour")
+        if not 1 <= number <= 99999999:
+            raise web.HTTPBadRequest(text="the number must be a whole number from 1 to 99999999")
         chemistry = next(s["chemistry"] for s in SIZES if s["id"] == size)
         try:
             cid = self.store.save_cell(b.get("id"), f"{size} {color} {number}", size, color, number, chemistry,

@@ -302,3 +302,25 @@ def test_tune_exact_capacity_can_raise_the_cutoff():
     p, note = tune(aa, 2800, exact=True)                                     # typed in for this start: 135 %
     assert p.capacity_mah == 3800 and "entered" in note
     assert tune(aa, 1900, exact=True)[0].capacity_mah == 2550
+
+
+def test_cell_numbers_can_be_long(tmp_path):
+    # A cell may be numbered by date ("20251"); that used to be refused with a misleading message.
+    from aiohttp import web
+    from mc3000.app import Api, COLOR_NAMES, SIZE_IDS
+
+    class Req:
+        def __init__(self, body):
+            self.body = body
+
+        async def json(self):
+            return self.body
+
+    api = Api.__new__(Api)
+    api.store = Store(str(tmp_path / "t.db"))
+    size, color = sorted(SIZE_IDS)[0], sorted(COLOR_NAMES)[0]
+    asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": "20251"})))
+    assert [c["number"] for c in api.store.cells()] == [20251]
+    with pytest.raises(web.HTTPBadRequest) as e:
+        asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": ""})))
+    assert "number" in e.value.text and "colour" not in e.value.text
