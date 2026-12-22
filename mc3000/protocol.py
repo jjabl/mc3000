@@ -457,9 +457,15 @@ def usb_parse_status(data: bytes) -> SlotStatus:
         raise ValueError(f"bad status reply {data[:28].hex()}")
     u16 = lambda i: int.from_bytes(data[i:i + 2], "big")
     ir = u16(16)
-    return SlotStatus(slot=data[1], chem_code=data[2], mode=data[3], count=data[4], status=data[5],
-                      seconds=u16(6), mv=u16(8), ma=u16(10), mah=u16(12), temp=round(u16(14) / 10),
-                      ir_mohm=None if ir in (0, 1, 0xFFFF) else ir)
+    st = SlotStatus(slot=data[1], chem_code=data[2], mode=data[3], count=data[4], status=data[5],
+                    seconds=u16(6), mv=u16(8), ma=u16(10), mah=u16(12), temp=round(u16(14) / 10),
+                    ir_mohm=None if ir in (0, 1, 0xFFFF) else ir)
+    # An empty slot floats at about 1 V and the stock reply reports just that. The patched firmware
+    # adds byte 28: 1 = empty, 2 = cell present (0 = stock, unknown). Report an empty slot as 0 V,
+    # which is what the charger itself sends over Bluetooth.
+    if data[28] == 1 and not st.active:
+        st.mv = 0
+    return st
 
 
 def usb_parse_system(data: bytes) -> dict:

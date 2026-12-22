@@ -48,7 +48,9 @@ that change something. USB is ignored while a Bluetooth client is active.
 Status reply (`55`): [1] slot, [2] chemistry, [3] mode, [4] cycle count, [5] status (0 standby,
 1 charge, 2 discharge, 3 rest, 4 finished, 128+ errors), [6:8] seconds, [8:10] mV, [10:12] mA,
 [12:14] mAh, [14:16] temperature in tenths of a degree, [16:18] internal resistance in mΩ.
-All 16-bit values are big endian.
+All 16-bit values are big endian. An empty slot floats at about 1 V and the reply reports that
+voltage (the Bluetooth reply sends 0 instead). Patched firmware adds [28]: 1 = slot empty,
+2 = cell present; stock leaves it 0.
 
 Program write (`11 00 <slot>` followed by): chemistry, capacity (2), mode, charge mA (2),
 discharge mA (2), discharge cut mV (2), charge end mV (2), termination mA (2), discharge reduce

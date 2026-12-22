@@ -68,8 +68,10 @@ from the updater they distribute.
 
 Stock firmware 1.27 can only start or stop all slots at once over USB. `firmware/patch/` adds a
 slot mask to the two USB commands, by transcribing the loops the firmware already uses for
-Bluetooth. 376 bytes are added in the unused tail of the image and two instructions are redirected;
-the charging logic, cut-offs and protections are not changed. With mask 0 the stock behaviour is
+Bluetooth. It also makes the USB status reply say whether a slot is empty (stock firmware reports
+the floating voltage of an empty slot, about 1 V, as if a cell were there). 394 bytes are added in
+the unused tail of the image and three instructions are redirected; the charging logic, cut-offs
+and protections are not changed. With mask 0 the stock behaviour is
 kept, so SkyRC's PC program still works.
 
 ```

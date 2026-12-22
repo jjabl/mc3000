@@ -283,6 +283,18 @@ def test_usb_charger_starts_and_stops_one_slot():
     asyncio.run(go())
 
 
+def test_usb_status_reports_an_empty_slot_as_zero_volts():
+    idle = bytearray(64)
+    idle[0], idle[1], idle[8:10] = 0x55, 2, (1022).to_bytes(2, "big")
+    assert P.usb_parse_status(bytes(idle)).mv == 1022          # stock firmware: no flag, voltage as measured
+    idle[28] = 2
+    assert P.usb_parse_status(bytes(idle)).mv == 1022          # cell present
+    idle[28] = 1
+    assert P.usb_parse_status(bytes(idle)).mv == 0             # empty slot floating at 1 V
+    idle[5] = 1
+    assert P.usb_parse_status(bytes(idle)).mv == 1022          # never hide the voltage of a running slot
+
+
 def test_tune_exact_capacity_can_raise_the_cutoff():
     from mc3000.presets import tune
     aa = next(p["program"] for p in BUILTIN if p["id"] == "aa-normal")       # generic cut-off 3400 mAh

@@ -11,6 +11,11 @@
 @ mask 0x0F is also stock "stop all", as over Bluetooth. The per-slot code below is a
 @ transcription of the Bluetooth handler's loops (0x08015c48 start, 0x08015cf6 stop).
 @
+@ It also makes the USB status reply (0x55) say whether the slot holds a cell. The stock
+@ reply carries the measured voltage even for an empty slot (about 1 V, floating), where
+@ the Bluetooth reply sends 0 V. Byte 28 of the reply, 0 in stock firmware, becomes
+@ 1 = slot empty, 2 = cell present (the flag the charger's own screen goes by).
+@
 @ The code lives in the unused tail of the image's last 1 KB block; two 4-byte
 @ instructions in the USB handler (0x080169ea, 0x08016a02) are replaced by jumps to it.
 
@@ -26,7 +31,12 @@ base:                                   @ stands for 0x08004000
         .equ    usb_return,    base + 0x000129fe   @ pop {r4-r12, pc}
         .equ    usb_stop_cont, base + 0x000129ee   @ stock stop, after the replaced insn
         .equ    usb_start_cont,base + 0x00012a06   @ stock start, after the replaced insns
+        .equ    status_cont,   base + 0x0000f472   @ status reply, the zero fill
         .equ    tone_table,    base + 0x00014a24
+
+        .org    0xf46e                  @ status reply: was  ldrb r0, [r0, #0x11] ; strb r0, [r7, #0x1b]
+        b.w     cave_status
+        movs    r0, #0x1d               @ was movs r0, #0x1c: start of the zero fill, now after our byte
 
         .org    0x129ea                 @ USB handler, case 0xFE: was  strb.w r8, [r4, #0x0a]
         b.w     cave_stop
@@ -170,4 +180,15 @@ stop_next:
         strb.w  r5, [r11]
 2:      b.w     usb_return
         .ltorg
+@ ---------------------------------------------------------------- status (from 0x0801346e)
+@ r7 = reply buffer, r4 = slot record, r2 = 0 and must stay 0
+cave_status:
+        ldrb    r0, [r0, #0x11]         @ the two replaced instructions
+        strb    r0, [r7, #0x1b]
+        ldrb    r0, [r4]                @ non-zero when a cell is in the slot
+        cbz     r0, 1f
+        movs    r0, #1
+1:      adds    r0, #1
+        strb    r0, [r7, #0x1c]
+        b.w     status_cont
 cave_end:

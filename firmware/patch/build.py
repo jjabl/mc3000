@@ -14,7 +14,7 @@ sys.path.insert(0, str(HERE.parent))
 from hexfile import BASE, read_hex, sha256
 
 STOCK = HERE.parent / "mc3000_rom_v1.27.hex"
-CAVE, HOOKS = 0x1594C, {0x129EA: 4, 0x12A02: 4}
+CAVE, HOOKS = 0x1594C, {0xF46E: 6, 0x129EA: 4, 0x12A02: 4}
 
 stock = read_hex(STOCK)
 assert len(stock) == CAVE, f"unexpected stock image size {len(stock)}"
