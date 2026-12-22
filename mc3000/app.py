@@ -312,14 +312,11 @@ class Api:
     async def save_cell(self, r):
         b = await r.json()
         size, color = b.get("size"), b.get("color")
-        try:
-            number = int(b.get("number"))
-        except (TypeError, ValueError):
-            number = 0
+        number = " ".join(str(b.get("number") or "").split())      # any text: "7", "2025-1", "A12"
         if size not in SIZE_IDS or color not in COLOR_NAMES:
             raise web.HTTPBadRequest(text="a cell needs a type and a colour")
-        if not 1 <= number <= 99999999:
-            raise web.HTTPBadRequest(text="the number must be a whole number from 1 to 99999999")
+        if not number or len(number) > 20 or not number.isprintable():
+            raise web.HTTPBadRequest(text="the marking is what you write on the cell: 1 to 20 characters")
         chemistry = next(s["chemistry"] for s in SIZES if s["id"] == size)
         try:
             cid = self.store.save_cell(b.get("id"), f"{size} {color} {number}", size, color, number, chemistry,

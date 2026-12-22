@@ -170,7 +170,7 @@ def test_cell_last_state_and_last_test(tmp_path):
     r2 = s.begin_run(0, "app", cell_id=cid, mode_name="Charge")
     s.end_run(r2, result="Stopped", end_state="partial")
     c = s.cells()[0]
-    assert (c["size"], c["color"], c["number"], c["run_count"]) == ("AA", "Red", 1, 2)
+    assert (c["size"], c["color"], c["number"], c["run_count"]) == ("AA", "Red", "1", 2)
     assert c["last_end_state"] == "partial"                 # most recent run
     assert (c["test_mah"], c["test_ir"]) == (1850, 30)      # most recent completed capacity test
 
@@ -304,8 +304,8 @@ def test_tune_exact_capacity_can_raise_the_cutoff():
     assert tune(aa, 1900, exact=True)[0].capacity_mah == 2550
 
 
-def test_cell_numbers_can_be_long(tmp_path):
-    # A cell may be numbered by date ("20251"); that used to be refused with a misleading message.
+def test_cell_marking_is_free_text(tmp_path):
+    # Cells are often marked with the year they were bought ("2025-1"); only numbers used to be accepted.
     from aiohttp import web
     from mc3000.app import Api, COLOR_NAMES, SIZE_IDS
 
@@ -319,8 +319,21 @@ def test_cell_numbers_can_be_long(tmp_path):
     api = Api.__new__(Api)
     api.store = Store(str(tmp_path / "t.db"))
     size, color = sorted(SIZE_IDS)[0], sorted(COLOR_NAMES)[0]
-    asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": "20251"})))
-    assert [c["number"] for c in api.store.cells()] == [20251]
+    for mark in ("2025-10", "007", "2025-2", "20251", 3):
+        asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": mark})))
+    assert [c["number"] for c in api.store.cells()] == ["3", "007", "2025-2", "2025-10", "20251"]   # kept as typed, sorted naturally
+    with pytest.raises(web.HTTPBadRequest) as e:                 # the same marking twice
+        asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": "2025-2"})))
+    assert "already exists" in e.value.text
     with pytest.raises(web.HTTPBadRequest) as e:
-        asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": ""})))
-    assert "number" in e.value.text and "colour" not in e.value.text
+        asyncio.run(api.save_cell(Req({"size": size, "color": color, "number": " "})))
+    assert "marking" in e.value.text
+
+
+def test_old_numbered_cells_keep_their_number(tmp_path):
+    path = str(tmp_path / "t.db")
+    s = Store(path)
+    s.db.execute("INSERT INTO cells (label, size, color, number, chemistry, created) VALUES ('AA Red 4', 'AA', 'Red', 4, 'NiMH', 0)")
+    s.db.execute("UPDATE cells SET mark = NULL")
+    s.db.commit()
+    assert [c["number"] for c in Store(path).cells()] == ["4"]

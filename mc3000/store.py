@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
 
@@ -34,7 +35,10 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript(SCHEMA)
-        self._add_columns("cells", size="TEXT", color="TEXT", number="INTEGER", model="TEXT")
+        self._add_columns("cells", size="TEXT", color="TEXT", number="INTEGER", model="TEXT", mark="TEXT")
+        # A cell's marking was a number at first; it is free text now ("2025-1"). The old INTEGER
+        # column would turn "007" into 7, so the text lives in its own column.
+        self.db.execute("UPDATE cells SET mark = CAST(number AS TEXT) WHERE mark IS NULL AND number IS NOT NULL")
         self._add_columns("runs", end_state="TEXT")
         self._add_columns("presets", size="TEXT")
         # Runs left open by a crash/restart: close them at their last sample.
@@ -104,7 +108,7 @@ class Store:
     def cells(self):
         """Each cell with its most recent run (-> last known state) and most recent
         completed capacity measurement (-> last test result)."""
-        return self._rows("""
+        rows = self._rows("""
             SELECT c.*,
                    (SELECT COUNT(*) FROM runs WHERE cell_id = c.id) AS run_count,
                    lr.started AS last_run, lr.ended AS last_ended, lr.end_state AS last_end_state,
@@ -115,7 +119,11 @@ class Store:
             LEFT JOIN runs lt ON lt.id = (SELECT id FROM runs WHERE cell_id = c.id AND result = 'Finished'
                 AND discharged_mah > 0 AND mode_name IN ('Refresh', 'Cycle', 'Break-in')
                 ORDER BY started DESC LIMIT 1)
-            ORDER BY c.size, c.color, c.number, c.label""")
+            ORDER BY c.size, c.color, c.label""")
+        for r in rows:
+            r["number"] = r.pop("mark")                  # what the page calls it
+        natural = lambda t: [(0, int(x), "") if x.isdigit() else (1, 0, x.lower()) for x in re.findall(r"\d+|\D+", t or "")]
+        return sorted(rows, key=lambda r: (r["size"] or "", r["color"] or "", natural(r["number"]), r["label"]))
 
     def cell(self, cell_id):
         rows = self._rows("SELECT * FROM cells WHERE id = ?", (cell_id,))
@@ -123,14 +131,16 @@ class Store:
 
     def save_cell(self, cell_id, label, size, color, number, chemistry, nominal_mah, notes, preset_id,
                   model=None) -> int:
-        vals = (label, size, color, number, chemistry, nominal_mah, notes, preset_id, model)
+        number = str(number)
+        vals = (label, size, color, number, int(number) if number.isdigit() and len(number) < 18 else None,
+                chemistry, nominal_mah, notes, preset_id, model)
         if cell_id:
-            self.db.execute("UPDATE cells SET label=?, size=?, color=?, number=?, chemistry=?, nominal_mah=?, "
+            self.db.execute("UPDATE cells SET label=?, size=?, color=?, mark=?, number=?, chemistry=?, nominal_mah=?, "
                             "notes=?, preset_id=?, model=? WHERE id=?", (*vals, cell_id))
         else:
             cell_id = self.db.execute(
-                "INSERT INTO cells (label, size, color, number, chemistry, nominal_mah, notes, preset_id, model, created) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?)", (*vals, time.time())).lastrowid
+                "INSERT INTO cells (label, size, color, mark, number, chemistry, nominal_mah, notes, preset_id, model, created) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)", (*vals, time.time())).lastrowid
         self.db.commit()
         return cell_id
 

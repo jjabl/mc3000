@@ -147,11 +147,11 @@ applyTheme();
 // ------------------------------------------------------------ cells and sizes
 const sizeLabel = id => meta.sizes.find(s => s.id === id)?.label || id || 'Other';
 const colorHex = n => meta.colors.find(c => c.name === n)?.hex || 'transparent';
-const cellText = c => c.color ? `${c.color} #${c.number}` : c.label;
+const cellText = c => c.color ? `${c.color} #${c.number}` : c.label;      // plain text, escaped where it is used
 function cellChip(c, withSize = true) {
   if (!c) return '–';
   if (!c.color) return esc(c.label);
-  return `<span class="cell"><i style="background:${colorHex(c.color)}"></i>${esc(c.color)} #${c.number}${withSize ? ` <small>${esc(sizeLabel(c.size))}</small>` : ''}</span>`;
+  return `<span class="cell"><i style="background:${colorHex(c.color)}"></i>${esc(c.color)} #${esc(String(c.number ?? ''))}${withSize ? ` <small>${esc(sizeLabel(c.size))}</small>` : ''}</span>`;
 }
 const STATES = { charged: 'Charged', storage: 'Storage', discharged: 'Discharged', partial: 'Not fully charged', running: 'In the charger now' };
 const stateBadge = c => c.state ? `<span class="state ${c.state}">${STATES[c.state]}</span>` : '<span class="note">never run</span>';
@@ -559,11 +559,11 @@ function trendChart(el, title, unit, runs, key, color) {
 }
 function editCell(c) {
   const v = { size: c.size || meta.sizes[0].id, color: c.color || meta.colors[0].name };
-  const nextNumber = () => 1 + Math.max(0, ...cells.filter(x => x.size === v.size && x.color === v.color && x.id !== c.id).map(x => x.number));
+  const nextNumber = () => 1 + Math.max(0, ...cells.filter(x => x.size === v.size && x.color === v.color && x.id !== c.id).map(x => /^\d+$/.test(x.number) ? +x.number : 0));
   const d = openDlg(`<h3>${c.id ? 'Edit cell' : 'Add cell'}</h3>
     <label>Type</label><div class="seg" id="csize">${meta.sizes.map(s => `<button data-v="${s.id}">${esc(s.label)}</button>`).join('')}</div>
     <label>Marker colour</label><div class="swatches" id="ccol">${meta.colors.map(k => `<button data-v="${k.name}" title="${k.name}" style="background:${k.hex}"></button>`).join('')}</div>
-    <div class="form2"><div><label>Number</label><input id="cnum" type="number" min="1" value="${c.number ?? ''}"><div class="hint">Write the same number on the cell. Type, colour and number together identify it.</div></div>
+    <div class="form2"><div><label>Number or marking</label><input id="cnum" type="text" maxlength="20" value="${esc(String(c.number ?? ''))}"><div class="hint">Whatever you write on the cell: 7, 2025-1, A12. Type, colour and marking together identify it.</div></div>
     <div><label>Nominal capacity (mAh, optional)</label><input id="cn" type="number" value="${c.nominal_mah ?? ''}"><div class="hint">What the label says. Programs are then fitted to this cell (a tighter safety cut-off, break-in sized for it), and test results are also shown as a percentage of it.</div></div>
     <div id="wmodel"><label>Model (optional)</label><select id="cmodel"></select><div class="hint">Picking one fills in the capacity.</div></div></div>
     <label>Default program</label><select id="cp"></select><div class="hint">Pre-selected whenever you pick this cell in a slot.</div>
